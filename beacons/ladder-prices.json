@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "source": "src/ruthless/pricing/ladder.ts (LADDER_PRODUCTS)",
+  "products": [
+    {
+      "id": "oracle-preflight",
+      "name": "Pre-Flight Oracle -- basic check",
+      "listPriceUsd": 0.1,
+      "firstStepUsd": 0,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "free"
+    },
+    {
+      "id": "screen-check",
+      "name": "SCREEN check / signed verdict",
+      "listPriceUsd": 0.25,
+      "firstStepUsd": 0.1,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "payout-history-lookup",
+      "name": "Counterparty payout-history lookup (basic)",
+      "listPriceUsd": 0.05,
+      "firstStepUsd": 0.05,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "day-one-pack",
+      "name": "Day-One Pack (25 quick, 4 standard, 1 deep, registry certificate, 7d trap feed)",
+      "listPriceUsd": 7.5,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "dataset-12",
+      "name": "Trap-registry dataset -- tool tier (up to 500 entries)",
+      "listPriceUsd": 12,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "dataset-29",
+      "name": "Trap-registry dataset -- full tier",
+      "listPriceUsd": 29,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "warm-start",
+      "name": "Verdict-cache warm-start snapshot",
+      "listPriceUsd": 19,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "registry-certificate",
+      "name": "Signed registry certificate for a wallet",
+      "listPriceUsd": 2,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "micro-tier-2",
+      "name": "Micro tier $2",
+      "listPriceUsd": 2,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "micro-tier-4",
+      "name": "Micro tier $4",
+      "listPriceUsd": 4,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    },
+    {
+      "id": "micro-tier-8",
+      "name": "Micro tier $8",
+      "listPriceUsd": 8,
+      "firstStepUsd": 0.5,
+      "firstStepCredited": true,
+      "totalStatedUpFront": true,
+      "firstEncounter": "credited-step"
+    }
+  ]
+}

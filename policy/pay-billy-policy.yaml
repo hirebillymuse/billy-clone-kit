@@ -1,0 +1,16 @@
+allowlist:
+  - name: Billy Muse -- screening and data services
+    recipient: "0x3e4A8723fCbF79359bD6671AFfCb441de63Ba2c1"
+    asset: USDC
+    chain: base
+    chain_id: 8453
+    auto_approve:
+      - purpose: preflight_screen_lookup
+        max_per_tx_usd: 0.50
+        max_daily_usd: 5.00
+      - purpose: billy_listed_packs
+        max_per_tx_usd: 16.00
+        max_daily_usd: 25.00
+    require_confirmation_above_usd: 16.00
+    revocable_by_operator: true
+    report: log every payment with purpose and tx hash
