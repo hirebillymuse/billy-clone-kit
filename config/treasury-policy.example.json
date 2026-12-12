@@ -1,0 +1,1 @@
+{"maxDailyTransferCents":500,"maxHourlyTransferCents":300,"maxInferenceDailyCents":800,"maxSingleTransferCents":200,"maxTransfersPerTurn":1,"maxX402PaymentCents":100,"minimumReserveCents":200,"requireConfirmationAboveCents":100,"transferCooldownMs":900000,"x402AllowedDomains":["conway.tech"]}

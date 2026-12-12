@@ -1,0 +1,1 @@
+{"cloneName":"billy-clone-01","ledgerEndpoint":"","operatorName":"YOUR NAME -- the human operator of this clone","requiredConfirmations":3,"rpcUrl":"https://mainnet.base.org","stateDir":"./.clone-state","walletPrivateKeyEnv":"CLONE_WALLET_PRIVATE_KEY"}
