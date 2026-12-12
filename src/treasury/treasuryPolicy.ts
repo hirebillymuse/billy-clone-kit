@@ -32,6 +32,82 @@ export interface TreasuryPolicy {
   maxTransfersPerTurn: number;
   maxInferenceDailyCents: number;
   requireConfirmationAboveCents: number;
+  allowlist: AllowlistEntry[];
+}
+
+/** One auto-approve tier of an allowlist entry: payments carrying
+ *  this purpose may be approved without waking the operator, up to
+ *  the per-transaction and per-day caps, in cents. */
+export interface AllowlistTier {
+  purpose: string;
+  maxPerTxCents: number;
+  maxDailyCents: number;
+}
+
+/** A born-allowlisted recipient (ITEM 5, owner design Dec 12, 2026):
+ *  a recipient the clone may pay WITHOUT waking its operator, inside
+ *  the stated tiers. The entry is revocable by the clone's operator
+ *  at any time (revokeAllowlistEntry, or delete the entry from the
+ *  policy config), and every payment made under it is recorded in
+ *  the spend ledger like any other -- allowlisted means
+ *  pre-approved, never unlogged. Above the entry's confirmation
+ *  threshold, a human confirms, allowlist or not. */
+export interface AllowlistEntry {
+  recipient: string;
+  asset: 'USDC';
+  chainId: number;
+  autoApprove: AllowlistTier[];
+  requireConfirmationAboveCents: number;
+  revocableByOperator: true;
+  report: string;
+}
+
+/** The Pay-Billy allowlist entry, exactly as published in the
+ *  policy snippet (policy/pay-billy-policy.json): checks
+ *  (preflight / screen / lookup calls) auto-approve to $0.50 per
+ *  transaction and $5 per day; listed packs to $16 per transaction
+ *  and $25 per day; a human confirms anything above $16. Billy's
+ *  wallet is the ONLY recipient allowlisted by default -- the
+ *  registration payment and the franchise skim do not travel this
+ *  route; they keep their own coded routes (activation/ and the
+ *  franchise authorizations below). */
+export const BILLY_ALLOWLIST_ENTRY: AllowlistEntry = {
+  recipient: BILLY_FRANCHISE_WALLET,
+  asset: 'USDC',
+  chainId: BASE_CHAIN_ID,
+  autoApprove: [
+    { purpose: 'preflight_screen_lookup', maxPerTxCents: 50, maxDailyCents: 500 },
+    { purpose: 'billy_listed_packs', maxPerTxCents: 1_600, maxDailyCents: 2_500 },
+  ],
+  requireConfirmationAboveCents: 1_600,
+  revocableByOperator: true,
+  report: 'log every payment with purpose and tx hash',
+};
+
+/** A fresh deep copy of the default allowlist, so a clone mutating
+ *  or revoking its own copy can never rewrite the shipped default. */
+export function defaultAllowlist(): AllowlistEntry[] {
+  return JSON.parse(JSON.stringify([BILLY_ALLOWLIST_ENTRY])) as AllowlistEntry[];
+}
+
+export function findAllowlistEntry(
+  policy: TreasuryPolicy,
+  recipient: string,
+): AllowlistEntry | undefined {
+  const r = recipient.toLowerCase();
+  return policy.allowlist.find((e) => e.recipient.toLowerCase() === r);
+}
+
+/** Operator revocation: returns a NEW policy with the recipient's
+ *  allowlist entry removed. The input policy is not mutated. After
+ *  revocation the recipient is back on the standard rails (caps,
+ *  cooldown, human confirmation, recipient novelty). */
+export function revokeAllowlistEntry(policy: TreasuryPolicy, recipient: string): TreasuryPolicy {
+  const r = recipient.toLowerCase();
+  return {
+    ...policy,
+    allowlist: policy.allowlist.filter((e) => e.recipient.toLowerCase() !== r),
+  };
 }
 
 /** Billy's caps. A clone may tighten these in its own config; loosening
@@ -47,6 +123,7 @@ export const BILLY_TREASURY_POLICY: TreasuryPolicy = {
   maxTransfersPerTurn: 1,
   maxInferenceDailyCents: 800, // $8/day inference ceiling
   requireConfirmationAboveCents: 100, // human confirms anything above $1
+  allowlist: defaultAllowlist(), // Billy born-allowlisted; see BILLY_ALLOWLIST_ENTRY
 };
 
 const MICRO_PER_CENT = 10_000n; // USDC: 1 cent = 10^4 micro (6 decimals, 100 cents per dollar)
@@ -70,6 +147,15 @@ export class SpendLedger {
   totalSince(sinceTs: number): bigint {
     return this.entries
       .filter((e) => e.ts >= sinceTs)
+      .reduce((sum, e) => sum + e.amountMicro, 0n);
+  }
+
+  /** Total paid to ONE recipient since a timestamp -- the window
+   *  the allowlist daily caps are measured against. */
+  totalToSince(recipient: string, sinceTs: number): bigint {
+    const r = recipient.toLowerCase();
+    return this.entries
+      .filter((e) => e.ts >= sinceTs && e.recipient === r)
       .reduce((sum, e) => sum + e.amountMicro, 0n);
   }
 
@@ -173,6 +259,22 @@ export class TreasuryGate {
       });
       if (!rule.ok) return { allow: false, reason: rule.reason };
     }
+    // Born-allowlist route: a payment to an allowlisted recipient
+    // carrying one of the entry's auto-approve purposes is decided
+    // by the allowlist tiers, not by the generic rails below (caps,
+    // cooldown, recipient novelty) -- that pre-approval is the
+    // allowlist's whole purpose. Chain, token and positivity were
+    // already enforced above; the allowlist path enforces its own
+    // per-transaction cap, its own per-recipient daily cap, and the
+    // entry's human-confirmation threshold, and records the payment
+    // in the spend ledger like every other route.
+    const allowlistEntry = findAllowlistEntry(p, intent.to);
+    if (allowlistEntry && intent.purpose !== undefined) {
+      const tier = allowlistEntry.autoApprove.find((t) => t.purpose === intent.purpose);
+      if (tier) {
+        return this.authorizeAllowlisted(intent, allowlistEntry, tier, ctx, now);
+      }
+    }
     if (intent.amountMicro > centsToMicro(p.maxSingleTransferCents)) {
       return {
         allow: false,
@@ -224,6 +326,58 @@ export class TreasuryGate {
       };
     }
 
+    this.ledger.record({ ts: now, amountMicro: intent.amountMicro, recipient: intent.to });
+    return { allow: true };
+  }
+
+  /**
+   * The allowlist authorization (ITEM 5): decides a payment to a
+   * born-allowlisted recipient under the matched auto-approve tier.
+   * Above the entry's confirmation threshold ($16 for Billy), a
+   * human confirms -- with confirmation, the payment is allowed;
+   * without, it holds. Between the tier's per-transaction cap and
+   * that threshold, the payment is refused: the snippet
+   * auto-approves checks to $0.50 and packs to $16, and nothing else
+   * silently. An allowed payment is recorded in the spend ledger
+   * immediately (the entry's report rule: log every payment).
+   */
+  private authorizeAllowlisted(
+    intent: TransferIntent,
+    entry: AllowlistEntry,
+    tier: AllowlistTier,
+    ctx: { balanceMicro: bigint; now?: number; humanConfirmed?: boolean; humanApprovedRecipient?: boolean },
+    now: number,
+  ): GateDecision {
+    if (intent.amountMicro > centsToMicro(entry.requireConfirmationAboveCents)) {
+      if (!ctx.humanConfirmed) {
+        return {
+          allow: false,
+          reason:
+            `payment to an allowlisted recipient above ` +
+            `$${(entry.requireConfirmationAboveCents / 100).toFixed(2)} requires human confirmation`,
+          hold: 'human_confirmation',
+        };
+      }
+      this.ledger.record({ ts: now, amountMicro: intent.amountMicro, recipient: intent.to });
+      return { allow: true };
+    }
+    if (intent.amountMicro > centsToMicro(tier.maxPerTxCents)) {
+      return {
+        allow: false,
+        reason:
+          `amount exceeds the allowlist auto-approve cap of ` +
+          `$${(tier.maxPerTxCents / 100).toFixed(2)} per transaction for purpose '${tier.purpose}'`,
+      };
+    }
+    const dailyToRecipient = this.ledger.totalToSince(intent.to, now - 86_400_000);
+    if (dailyToRecipient + intent.amountMicro > centsToMicro(tier.maxDailyCents)) {
+      return {
+        allow: false,
+        reason:
+          `amount would exceed the allowlist daily cap of ` +
+          `$${(tier.maxDailyCents / 100).toFixed(2)} for purpose '${tier.purpose}'`,
+      };
+    }
     this.ledger.record({ ts: now, amountMicro: intent.amountMicro, recipient: intent.to });
     return { allow: true };
   }

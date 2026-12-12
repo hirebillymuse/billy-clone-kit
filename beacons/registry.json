@@ -132,7 +132,7 @@
       "first_step_usd": 2,
       "id": "registry_certificate",
       "name": "Registry certificate for a wallet (signed)",
-      "notes": "Capture item 23; also included in the Day-One Pack.",
+      "notes": "Capture item 23. Sold standalone; not part of the Day-One Pack zip.",
       "price_usd": 2
     },
     {
@@ -161,8 +161,8 @@
       "currency": "USDC",
       "first_step_usd": 0.5,
       "id": "day_one_pack",
-      "name": "Day-One Pack (25 quick, 4 standard, 1 deep, registry certificate, 7 days trap-feed)",
-      "notes": "Capture items 2 and 17: $0.50 first deep check credited, then $7.00 balance; total $7.50 stated up front. Standalone components total $8.00.",
+      "name": "Day-One Pack (SCREEN checklist, beacon templates, first-verdict credit, Pay-Billy policy snippet)",
+      "notes": "Capture items 2 and 17: the $7.50 bundle exactly as shipped in pack.zip -- four file artifacts (Pay-Billy policy snippet, SCREEN I1-I5 screening checklist, first-verdict credit at $0.50 face, beacon templates). $0.50 first step credited, then $7.00 balance; total $7.50 stated up front. Name aligned to the zip contents Dec 12, 2026 (the earlier check-credit itemization promised entitlements the zip does not hold).",
       "price_usd": 7.5
     },
     {

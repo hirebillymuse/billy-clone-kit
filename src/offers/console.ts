@@ -15,7 +15,11 @@
 // confirmed payment is computed on the NET confirmed amount
 // (gross - refunded) of each entry that counts as a confirmed
 // payment -- a refund nets against the same job's entry, so no
-// skim is owed on money the buyer got back.
+// skim is owed on money the buyer got back. Skim RECONCILIATION
+// (reconcileSkim below) is the one exception: it computes the
+// expected cut on GROSS, because that is the basis the settlement
+// record itself is written on, and a reconciliation is only
+// meaningful when both sides measure the same thing.
 
 import {
   computeAgencySplit,
@@ -169,11 +173,14 @@ export function buildOperatorRollup(
 
 // ------------------------------------------------------------------
 // SKIM RECONCILIATION. Compare the franchise cuts this ledger
-// computes (per counted entry, on the net confirmed amount -- the
-// console convention above) against the franchise cuts recorded on
-// settlement records for the same jobs. A short or missing
-// settlement record surfaces here as a discrepancy and a missing
-// job ref, never as a silent difference.
+// computes (per counted entry, on the GROSS confirmed amount --
+// the basis ledger/settlement.ts records cuts on: its routing runs
+// computeFranchiseRouting on entry.grossCents) against the
+// franchise cuts recorded on settlement records for the same jobs.
+// Expected and recorded are the same measure by construction
+// (owner decision, Ruthless Move #1 -- Gross-Throughput Splitter).
+// A short or missing settlement record surfaces here as a
+// discrepancy and a missing job ref, never as a silent difference.
 // ------------------------------------------------------------------
 export interface SettlementCutRecord {
   jobRef: string;
@@ -197,9 +204,7 @@ export function reconcileSkim(
   const expectedJobRefs: string[] = [];
   for (const entry of entries) {
     if (!countsAsConfirmedPayment(entry)) continue;
-    expectedCents += computeCloneFranchiseCut(
-      entry.grossCents - entry.refundedCents,
-    );
+    expectedCents += computeCloneFranchiseCut(entry.grossCents);
     expectedJobRefs.push(entry.jobRef);
   }
   let recordedCents = 0;

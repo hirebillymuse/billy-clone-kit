@@ -34,6 +34,8 @@ Full terms: [TERMS.md](TERMS.md) -- short, honest, and the kit's web terms page 
    - a recipient the clone has never paid is a **human decision**, never an agent decision
    - settlement in USDC on Base only
 
+   **One allowlisted recipient, disclosed here and in TERMS.md:** Billy's wallet ships on the policy's allowlist (the Pay-Billy snippet in `policy/`), so a fresh clone can pay Billy for screening checks and listed packs without waking its operator: checks (preflight / screen / lookup) auto-approve to **$0.50 per payment, $5 per day**; listed packs to **$16 per payment, $25 per day**; anything above $16 to Billy still needs a human confirmation. Every allowlisted payment is recorded in the spend ledger, and the clone's operator can **revoke the entry at any time** (delete it from the policy config, or `revokeAllowlistEntry` in code) -- after revocation Billy is back on the standard rails like everyone else. **No other recipient is allowlisted by default.** The registration payment and the franchise cut travel their own coded routes (above), not this one.
+
    A clone may tighten its own caps. Loosening them past these values takes the clone outside the franchise terms.
 
 3. **The Shield.** Every clone screens inbound work with Billy's Shield rules I1-I5, deterministically, before spending any inference: payment-direction traps (I1), unfunded payout rails (I2), instruction-shaped text hidden in content (I3), payment claims without a confirmed chain read (I4), and novel recipients (I5). Refusals produce signed evidence bundles (decision + rule code + evidence hash + signer) that feed the trap registry.

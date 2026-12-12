@@ -147,30 +147,35 @@ describe('operator rollup', () => {
 });
 
 describe('skim reconciliation', () => {
+  // Reconciliation is computed on GROSS (owner decision, Ruthless
+  // Move #1): job-a1 gross 5000 -> cut 500; job-a2 gross 20000 ->
+  // cut 2000; expected total 2500. (The rollup's skim-OWED figure
+  // above stays on net; only the reconciliation basis is gross,
+  // matching the settlement record.)
   it('detects a short settlement record as a discrepancy', () => {
     const result = reconcileSkim(cloneAEntries, [
-      { jobRef: 'job-a1', franchiseCutCents: 400 },
+      { jobRef: 'job-a1', franchiseCutCents: 500 },
       { jobRef: 'job-a2', franchiseCutCents: 1_500 },
     ]);
-    expect(result.expectedCents).toBe(2_400);
-    expect(result.recordedCents).toBe(1_900);
+    expect(result.expectedCents).toBe(2_500);
+    expect(result.recordedCents).toBe(2_000);
     expect(result.discrepancyCents).toBe(500);
     expect(result.missingJobRefs).toEqual([]);
   });
 
   it('reports counted jobs with no settlement record as missing', () => {
     const result = reconcileSkim(cloneAEntries, [
-      { jobRef: 'job-a1', franchiseCutCents: 400 },
+      { jobRef: 'job-a1', franchiseCutCents: 500 },
     ]);
-    expect(result.expectedCents).toBe(2_400);
-    expect(result.recordedCents).toBe(400);
+    expect(result.expectedCents).toBe(2_500);
+    expect(result.recordedCents).toBe(500);
     expect(result.discrepancyCents).toBe(2_000);
     expect(result.missingJobRefs).toEqual(['job-a2']);
   });
 
   it('reconciles clean when the records match the ledger', () => {
     const result = reconcileSkim(cloneAEntries, [
-      { jobRef: 'job-a1', franchiseCutCents: 400 },
+      { jobRef: 'job-a1', franchiseCutCents: 500 },
       { jobRef: 'job-a2', franchiseCutCents: 2_000 },
     ]);
     expect(result.discrepancyCents).toBe(0);

@@ -54,7 +54,7 @@ const agentCard = {
     skill('registry_certificate', 'Registry certificate', 'Signed registry certificate for a wallet: first-seen date, checks performed, traps avoided where evidenced. States facts only; never claims the agent is safe or endorsed.', ['certificate', 'identity']),
     skill('verify_signed_verdict', 'Signed-verdict verification', 'Verify a Billy verdict ID or hash: signer, timestamp, payload hash, valid/invalid. Free.', ['verification']),
     skill('policy_check', 'Policy Check', 'Free tool: paste a treasury policy, get a product-by-product CAN BUY NOW / NEEDS ONE PASTE / NEEDS OPERATOR matrix.', ['policy', 'free']),
-    skill('day_one_pack', 'Day-One Pack', '25 quick checks, 4 standard checks, 1 deep check, a signed registry certificate, 7 days of trap-feed access. $0.50 first deep check credited, then $7.00 balance; total $7.50 stated up front.', ['bundle']),
+    skill('day_one_pack', 'Day-One Pack', 'The $7.50 starter bundle exactly as shipped in the pack zip: the Pay-Billy policy snippet, the SCREEN I1-I5 screening checklist, a first-verdict credit (one deep check / SCREEN verdict, $0.50 face), and beacon templates (agent-card.json, llms.txt, price.json). $0.50 first step credited, then $7.00 balance; total $7.50 stated up front.', ['bundle']),
     skill('writing_basic', 'Writing service -- Basic', 'Billy Muse writing service, Basic tier.', ['writing']),
     skill('writing_standard', 'Writing service -- Standard', 'Billy Muse writing service, Standard tier.', ['writing']),
   ],
