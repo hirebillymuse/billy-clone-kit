@@ -169,6 +169,16 @@ export default {
       // These run entirely in the Worker: no tunnel, no VM dependency.
       // See the NATIVE SHIELD / ORACLE section below for scope and the
       // one deliberate gap (on-chain payment-proof verification).
+      // --- x402 discovery document -----------------------------------------
+      if (request.method === "GET" && path === "/.well-known/x402") {
+        return json(buildX402Discovery(request));
+      }
+
+      // --- x402 unpaid probe via GET (some registry verifiers probe GET) ---
+      if (request.method === "GET" && path === "/preflight") {
+        return json(buildUnpaidRefusal("quick", preflightResourceUrl(request)), 402);
+      }
+
       if (request.method === "POST" && path === "/preflight") {
         return await handlePreflightNative(request);
       }
@@ -455,14 +465,78 @@ function build402({ surface, resource, priceUsd, buys }) {
   };
 }
 
+/** Canonical public URL of the /preflight resource on this Worker. */
+function preflightResourceUrl(request) {
+  return new URL("/preflight", request.url).toString();
+}
+
+/**
+ * Canonical x402 payment requirements (the accepts[] envelope) for a
+ * preflight tier, in the standards shape registry verifiers parse
+ * (x402 "exact" scheme): scheme, network, maxAmountRequired in atomic
+ * USDC units (6 decimals), resource, payTo, asset contract, EIP-712
+ * domain extra for USDC on Base. Two entries carry the two network
+ * spellings in the wild -- v1 "base" and CAIP-2 "eip155:8453" -- so a
+ * parser keyed to either one matches.
+ */
+function paymentRequirements(tier, resourceUrl) {
+  const priceUsd = ORACLE_PRICES_USD[tier];
+  const shared = {
+    scheme: "exact",
+    maxAmountRequired: String(Math.round(priceUsd * 1_000_000)),
+    resource: resourceUrl,
+    description: `One pre-flight verdict (${tier} tier): funded / criteria / payout-history / claimable checks on one spend opportunity, each with its evidence and sources.`,
+    mimeType: "application/json",
+    payTo: BILLY_WALLET,
+    maxTimeoutSeconds: 3600,
+    asset: USDC_BASE,
+    extra: { name: "USD Coin", version: "2" },
+  };
+  return [
+    { ...shared, network: "base" },
+    { ...shared, network: "eip155:8453" },
+  ];
+}
+
+/**
+ * GET /.well-known/x402 discovery document: describes the pay-per-call
+ * endpoint and carries the canonical accepts[] for every tier, so
+ * registries that enumerate x402 resources from the well-known path
+ * find parseable payment requirements without probing first.
+ */
+function buildX402Discovery(request) {
+  const resourceUrl = preflightResourceUrl(request);
+  return {
+    x402Version: 1,
+    service: SERVICE_NAME,
+    description: "Billy Muse -- Shield Pre-Flight Oracle. Pay-per-call x402 endpoint: POST /preflight returns an HTTP 402 x402 challenge when unpaid; pay USDC on Base to payTo, then retry the identical request with the payment proof in the x-payment-tx header.",
+    resources: Object.keys(ORACLE_PRICES_USD).map((tier) => ({
+      resource: resourceUrl,
+      method: "POST",
+      tier,
+      priceUsd: ORACLE_PRICES_USD[tier],
+      accepts: paymentRequirements(tier, resourceUrl),
+    })),
+  };
+}
+
 // --- preflightOracle.ts buildUnpaidRefusal(), ported verbatim -------------
-function buildUnpaidRefusal(tier) {
-  return build402({
+// The body keeps the local custom fields (the shield-server contract)
+// and ADDS the canonical x402 envelope -- x402Version + accepts[] --
+// because registry verifiers (402 Index, PayAPI, x402scan) parse only
+// the canonical shape and rejected the custom-only body.
+function buildUnpaidRefusal(tier, resourceUrl) {
+  const challenge = build402({
     surface: ORACLE_SURFACE_ID,
     resource: `preflight-oracle:${tier}`,
     priceUsd: ORACLE_PRICES_USD[tier],
     buys: `One pre-flight verdict (${tier} tier), sold as-is analysis: funded / criteria / payout-history / claimable checks on one spend opportunity, each with its evidence and sources. Fee is earned on delivery of the check.`,
   });
+  return {
+    x402Version: 1,
+    ...challenge,
+    accepts: resourceUrl ? paymentRequirements(tier, resourceUrl) : [],
+  };
 }
 
 /**
@@ -472,8 +546,29 @@ function buildUnpaidRefusal(tier) {
  * header contract (see the section header for the honest gap).
  */
 async function handlePreflightNative(request) {
-  const body = await readJsonBody(request);
-  if (body === INVALID_JSON) return json({ error: "invalid_json_body" }, 400);
+  const resourceUrl = preflightResourceUrl(request);
+  const raw = await request.text();
+
+  // Registry / verifier probe: a BARE POST (no body at all, or an empty
+  // JSON object) is an unpaid discovery probe, not a malformed order.
+  // Verifiers (402 Index, PayAPI, x402scan) send exactly this and
+  // require the canonical x402 challenge back; the previous code
+  // answered 400 "opportunity object required" and they walked away.
+  // The probe offer is the quick tier. A body carrying any field at
+  // all is a real order attempt and goes through full validation.
+  if (!raw || !raw.trim()) {
+    return json(buildUnpaidRefusal("quick", resourceUrl), 402);
+  }
+  let body;
+  try {
+    const parsed = JSON.parse(raw);
+    body = parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return json({ error: "invalid_json_body" }, 400);
+  }
+  if (Object.keys(body).length === 0) {
+    return json(buildUnpaidRefusal("quick", resourceUrl), 402);
+  }
 
   const tier = body.tier ?? "standard";
   if (!ORACLE_PRICES_USD[tier]) {
@@ -488,7 +583,7 @@ async function handlePreflightNative(request) {
     if (!/^0x[a-fA-F0-9]{64}$/.test(proof)) {
       // validateRetry()'s first branch: no RPC needed to know this
       // proof can never verify.
-      return json({ ...buildUnpaidRefusal(tier), reason: "missing_or_malformed_proof_header" }, 402);
+      return json({ ...buildUnpaidRefusal(tier, resourceUrl), reason: "missing_or_malformed_proof_header" }, 402);
     }
     // Well-formed proof: verification needs an on-chain read or
     // Billy's local payment log, neither of which exists in the
@@ -501,7 +596,7 @@ async function handlePreflightNative(request) {
     }, 501);
   }
 
-  return json(buildUnpaidRefusal(tier), 402);
+  return json(buildUnpaidRefusal(tier, resourceUrl), 402);
 }
 
 /**
