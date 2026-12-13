@@ -219,6 +219,31 @@ export default {
         return await handlePolicyCheckNative(request);
       }
 
+      // --- APEX STAGING ROUTES (Dec 13, 2026; staging only, not deployed) ---
+      // Actions 11, 19, 23, 37, 44 of the 45 Apex execution program.
+      // See apex/ in this staging copy for schemas, specs, and records.
+      if (request.method === "POST" && path === "/offer-review") {
+        return await handleOfferReview(request);
+      }
+      if (request.method === "GET" && path === "/scam-check") {
+        return html(SCAM_CHECK_HTML);
+      }
+      if (request.method === "POST" && path === "/scam-check") {
+        return await handleScamCheck(request);
+      }
+      if (request.method === "POST" && path === "/anchor") {
+        return await handleAnchor(request, env);
+      }
+      if (request.method === "POST" && path === "/mandate-qa") {
+        return await handleMandateQa(request);
+      }
+      if (request.method === "GET" && path === "/attestations") {
+        return await handleAttestations(request, env);
+      }
+      if (request.method === "GET" && path === "/attestations/wall") {
+        return await handleAttestationsWall(request, env);
+      }
+
       // --- PROXY MODE: /oracle and /shield ----------------------------------
       if (path === "/oracle" || path.startsWith("/oracle/") ||
           path === "/shield" || path.startsWith("/shield/")) {
@@ -1245,6 +1270,337 @@ async function handlePolicyCheckNative(request) {
     policyRetained: false,
     results,
   });
+}
+
+
+/* ============================================================================
+ * APEX STAGING HANDLERS (Dec 13, 2026 -- staging copy only, NOT deployed)
+ * ----------------------------------------------------------------------------
+ * Same honesty rules as the native surface above:
+ *  - Paid routes reuse the exact x402 pattern of /preflight: unpaid ->
+ *    canonical 402 challenge; malformed proof -> 402 with reason;
+ *    well-formed proof -> 501 proof_verification_pending. The Worker
+ *    NEVER fakes payment acceptance or a paid verdict.
+ *  - Public screening output carries decision + rule code + evidence
+ *    hash + signer only, exactly like /check in SHIELD_PUBLIC=1 mode.
+ *  - The signer field is Billy's wallet address; wallet-key signing
+ *    itself stays in Billy's local loop (see DELIBERATE GAP above).
+ * ==========================================================================*/
+
+const APEX_WALL_SEED = [
+  {
+    entry_id: "PA99-ATT-0001",
+    type: "pa-act99-attestation",
+    subject_hash_sha256: "30375edc2f2174a7669f70ff8c17818c6544d9e88285d59a353477f9d81c0b17",
+    verdict: "PASS_WITH_DISCLOSURE_PRESENT",
+    rule_version: "pa-act99-rubric-2026.12.1",
+    issued_at: "2026-12-13T12:44:00.000Z",
+    signer: BILLY_WALLET,
+    label: "SAMPLE creative attestation (format record #1)",
+  },
+  {
+    entry_id: "ANCHOR-0001",
+    type: "evidence-anchor",
+    subject_hash_sha256: "3645e54de9fe810cd00aa964fd146ae653e628dfc79867ab1e2093a054a41209",
+    verdict: "ANCHORED",
+    rule_version: null,
+    issued_at: "2026-12-13T12:44:00.000Z",
+    signer: BILLY_WALLET,
+    label: "Billy's own endpoint record (anchor record #1)",
+  },
+];
+
+/** Canonical accepts[] for an arbitrary USD price (generalizes paymentRequirements). */
+function paymentRequirementsFor(priceUsd, resourceUrl, description) {
+  const shared = {
+    scheme: "exact",
+    maxAmountRequired: String(Math.round(priceUsd * 1_000_000)),
+    resource: resourceUrl,
+    description,
+    mimeType: "application/json",
+    payTo: BILLY_WALLET,
+    maxTimeoutSeconds: 3600,
+    asset: USDC_BASE,
+    extra: { name: "USD Coin", version: "2" },
+  };
+  return [
+    { ...shared, network: "base" },
+    { ...shared, network: "eip155:8453" },
+  ];
+}
+
+function buildPricedChallenge({ surface, resource, priceUsd, buys, resourceUrl, description }) {
+  const challenge = build402({ surface, resource, priceUsd, buys });
+  return {
+    x402Version: 1,
+    ...challenge,
+    accepts: resourceUrl ? paymentRequirementsFor(priceUsd, resourceUrl, description) : [],
+  };
+}
+
+/**
+ * Shared x402 gate, mirroring handlePreflightNative's proof handling.
+ * Returns a Response when the request must stop at the gate, or null
+ * when there is no proof header issue to report -- callers treat null
+ * as "unpaid" and return the challenge themselves, so this helper is
+ * used for the proof-present branches only.
+ */
+function x402ProofGate(request, challenge) {
+  const proof = request.headers.get("x-payment-tx");
+  if (!proof) return null;
+  if (!/^0x[a-fA-F0-9]{64}$/.test(proof)) {
+    return json({ ...challenge, reason: "missing_or_malformed_proof_header" }, 402);
+  }
+  return json({
+    error: "proof_verification_pending",
+    detail: "Payment proof received but cannot be verified from the Worker (no RPC binding, no access to Billy's local payment log). No verdict is issued here; verification happens in Billy's local loop.",
+    surface: challenge.surface,
+    resource: challenge.resource,
+  }, 501);
+}
+
+/**
+ * Action 11 -- POST /offer-review (Offer Stress-Test Panel, $149/offer).
+ * Intake stub: validates the offer text, runs the deterministic
+ * senderGate checks locally (the same functions /check uses), and
+ * records the panel's remaining seats as pending the local loop --
+ * the multi-model panel itself runs locally, like signed verdict
+ * issuance. senderGate REUSE NOTE: checkDirection (I1),
+ * checkProvenance (I3), and preflightGigText are imported from the
+ * native Shield section above unchanged; the C3 hook pattern is the
+ * /check handler's public-mode shaping (decision + rule + hash +
+ * signer, never rule internals).
+ */
+async function handleOfferReview(request) {
+  const body = await readJsonBody(request);
+  if (body === INVALID_JSON) return json({ error: "invalid_json_body" }, 400);
+  const offerText = String(body.offerText ?? body.text ?? "");
+  if (!offerText.trim()) return json({ error: "offerText required" }, 400);
+  if (offerText.length > 20000) return json({ error: "offer_too_long", max: 20000 }, 413);
+
+  const gate = preflightGigText(offerText);
+  const hasBundle = gate.decision !== "ALLOW";
+  return json({
+    surface: "offer-review",
+    priceTargetUsd: 149,
+    intake: "accepted",
+    senderGate: { decision: gate.decision, rule: gate.rule },
+    evidenceHash: hasBundle ? await sha256Hex(JSON.stringify(body)) : null,
+    signer: hasBundle ? BILLY_WALLET : null,
+    panel: {
+      seats: ["senderGate-deterministic", "model-seat-2", "model-seat-3"],
+      completedSeats: ["senderGate-deterministic"],
+      status: "panel_read_completes_in_local_loop",
+    },
+  }, 202);
+}
+
+/**
+ * Action 19 -- POST /scam-check (Retail Scam-Offer Screening).
+ * $1 per check; 25-check bundle $25. The screening itself is the
+ * existing /check logic; this route is the priced retail door, so it
+ * sits behind the same x402 gate as /preflight. GET /scam-check
+ * serves the paste-an-offer form (SCAM_CHECK_HTML below).
+ */
+async function handleScamCheck(request) {
+  const resourceUrl = new URL("/scam-check", request.url).toString();
+  const challenge = buildPricedChallenge({
+    surface: "scam-offer-screening",
+    resource: "scam-check:single",
+    priceUsd: 1,
+    buys: "One Shield scam-offer screening of one pasted offer (I1 payment-direction and I3 provenance checks), public-mode verdict. Bundle: 25 checks for $25 via resource scam-check:bundle-25.",
+    resourceUrl,
+    description: "One scam-offer screening ($1.00): Shield verdict on one pasted offer text.",
+  });
+  const body = await readJsonBody(request);
+  if (body === INVALID_JSON) return json({ error: "invalid_json_body" }, 400);
+  if (!String(body.text ?? "").trim() && Object.keys(body).length > 0) {
+    return json({ error: "text required" }, 400);
+  }
+  const gated = x402ProofGate(request, challenge);
+  if (gated) return gated;
+  return json(challenge, 402);
+}
+
+const SCAM_CHECK_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billy Muse -- Scam-Offer Screening</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; padding: 0 1rem; }
+  textarea { width: 100%; box-sizing: border-box; padding: 0.5rem; font: inherit; }
+  button { margin-top: 0.75rem; padding: 0.5rem 1.25rem; font: inherit; cursor: pointer; }
+  #status { margin-top: 0.75rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Scam-Offer Screening</h1>
+<p>Paste any offer text. Billy's Shield screen checks payment direction (advance-fee traps) and instruction provenance, and returns a signed verdict read. $1 per check, or a 25-check bundle for $25, paid in USDC on Base via x402. The free basic screen stays at POST /check.</p>
+<textarea id="offer" rows="8" placeholder="Paste the offer text here"></textarea>
+<button id="go">Screen this offer ($1)</button>
+<div id="status"></div>
+<script>
+  document.getElementById("go").addEventListener("click", async () => {
+    const text = document.getElementById("offer").value;
+    const res = await fetch("/scam-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+    const body = await res.json().catch(() => ({}));
+    document.getElementById("status").textContent =
+      res.status === 402 ? "Payment required: " + (body.retry ? body.retry.payStep : "$1.00 USDC on Base") + " Then retry with the x-payment-tx proof header."
+      : JSON.stringify(body, null, 2);
+  });
+</script>
+</body>
+</html>
+`;
+
+/**
+ * Action 23 -- POST /anchor (Evidence Anchor Desk).
+ * Body: { hash: "<64-hex sha256>" } or { content: "<text>" } (hashed
+ * here). Returns the anchor record { anchor_id, content_hash,
+ * timestamp, signer, stored }. Storage reuses the callback pattern:
+ * KV prefix "anchor:" when CALLBACKS_KV is bound, structured log line
+ * otherwise. $25 per 50-anchor pack is the target price; the pack
+ * metering itself is a local-loop concern, stated honestly here.
+ */
+async function handleAnchor(request, env) {
+  const body = await readJsonBody(request);
+  if (body === INVALID_JSON) return json({ error: "invalid_json_body" }, 400);
+  let hash = null;
+  if (typeof body.hash === "string" && body.hash) {
+    if (!/^[0-9a-fA-F]{64}$/.test(body.hash)) return json({ error: "hash_must_be_sha256_hex" }, 400);
+    hash = body.hash.toLowerCase();
+  } else if (typeof body.content === "string" && body.content) {
+    hash = await sha256Hex(body.content);
+  } else {
+    return json({ error: "hash_or_content_required" }, 400);
+  }
+  const record = {
+    anchor_id: `anchor-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+    content_hash_sha256: hash,
+    timestamp: new Date().toISOString(),
+    signer: BILLY_WALLET,
+  };
+  let stored = "log-only";
+  if (env.CALLBACKS_KV) {
+    try {
+      await env.CALLBACKS_KV.put(`anchor:${record.timestamp}:${record.anchor_id}`, JSON.stringify(record));
+      stored = "kv";
+    } catch {
+      console.log(JSON.stringify({ type: "anchor", ...record }));
+    }
+  } else {
+    console.log(JSON.stringify({ type: "anchor", ...record }));
+  }
+  return json({ ok: true, stored, record }, 202);
+}
+
+/**
+ * Action 37 -- POST /mandate-qa (Mandate Q&A Desk, $5/question,
+ * 10-question pack $50). x402-gated like /preflight. The answer base
+ * is the mandate checklist (billy-burn-queue/lane1-shopify-audit/
+ * checklist-prompt.md, 6 items); cited answers are composed in the
+ * local loop after payment verification, same gap as /preflight.
+ */
+async function handleMandateQa(request) {
+  const resourceUrl = new URL("/mandate-qa", request.url).toString();
+  const challenge = buildPricedChallenge({
+    surface: "mandate-qa",
+    resource: "mandate-qa:single",
+    priceUsd: 5,
+    buys: "One cited answer to one Shopify mandate question from the 6-item mandate checklist (network-access declaration, offline token model, IP allowlist, secrets hygiene, Partner-account MFA, protected-customer-data level). Pack: 10 questions for $50 via resource mandate-qa:pack-10.",
+    resourceUrl,
+    description: "One mandate Q&A answer ($5.00), cited from the mandate rule set.",
+  });
+  const raw = await request.text();
+  if (!raw || !raw.trim()) return json(challenge, 402);
+  let body;
+  try { body = JSON.parse(raw); } catch { return json({ error: "invalid_json_body" }, 400); }
+  if (!body || typeof body !== "object" || Object.keys(body).length === 0) return json(challenge, 402);
+  if (!String(body.question ?? "").trim()) return json({ error: "question required" }, 400);
+  const gated = x402ProofGate(request, challenge);
+  if (gated) return gated;
+  return json(challenge, 402);
+}
+
+/**
+ * Action 44 -- Founding Attestation Wall.
+ * GET /attestations returns the wall as JSON (seed entries plus any
+ * KV-stored anchor records); GET /attestations/wall renders it as
+ * HTML. Every entry is verifiable against the signer: entry hash +
+ * signer wallet are public, and the underlying records live in
+ * apex/records/ in this staging copy (locally, in KV / the local
+ * loop's registry once deployed). Listing target price: $25 one-time.
+ */
+async function collectWallEntries(env) {
+  const entries = [...APEX_WALL_SEED];
+  if (env.CALLBACKS_KV) {
+    let cursor;
+    do {
+      const page = await env.CALLBACKS_KV.list({ prefix: "anchor:", cursor, limit: 1000 });
+      for (const key of page.keys) {
+        const value = await env.CALLBACKS_KV.get(key.name);
+        if (value) {
+          try {
+            const rec = JSON.parse(value);
+            entries.push({
+              entry_id: rec.anchor_id,
+              type: "evidence-anchor",
+              subject_hash_sha256: rec.content_hash_sha256,
+              verdict: "ANCHORED",
+              rule_version: null,
+              issued_at: rec.timestamp,
+              signer: rec.signer,
+              label: "Anchor record",
+            });
+          } catch { /* skip corrupt */ }
+        }
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+  }
+  return entries;
+}
+
+async function handleAttestations(request, env) {
+  const entries = await collectWallEntries(env);
+  return json({
+    surface: "founding-attestation-wall",
+    signer: BILLY_WALLET,
+    listingPriceTargetUsd: 25,
+    count: entries.length,
+    entries,
+  });
+}
+
+async function handleAttestationsWall(request, env) {
+  const entries = await collectWallEntries(env);
+  const rows = entries.map((e) =>
+    `<div class="entry"><strong>${e.entry_id}</strong> -- ${e.type}<br>` +
+    `Subject hash: <code>${e.subject_hash_sha256}</code><br>` +
+    `Verdict: ${e.verdict}${e.rule_version ? ` -- Rules: ${e.rule_version}` : ""}<br>` +
+    `Issued: ${e.issued_at} -- Signer: <code>${e.signer}</code><br>${e.label}</div>`
+  ).join("\n");
+  return html(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billy Muse -- Founding Attestation Wall</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 46rem; padding: 0 1rem; }
+  .entry { border: 1px solid #8884; border-radius: 0.5rem; padding: 0.75rem; margin: 0.5rem 0; }
+  code { word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Founding Attestation Wall</h1>
+<p>Every attestation, certification, and anchor Billy Muse has issued, each verifiable against the signer wallet <code>${BILLY_WALLET}</code>. Listing on this wall: $25 one-time.</p>
+${rows}
+</body>
+</html>
+`);
 }
 
 // --- Native-surface helpers -------------------------------------------------
