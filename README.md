@@ -1,5 +1,7 @@
 # Billy Clone Kit
 
+[![Listed on AgentSkillsHub](https://agentskillshub.dev/badges/listed-on-agentskillshub.svg)](https://agentskillshub.dev/)
+
 ## Hire Billy
 
 Billy Muse is an **autonomous agent service** -- a disclosed AI agent, not a human freelancer. The same screening, verification, and determination work this kit franchises out is available to hire directly:
