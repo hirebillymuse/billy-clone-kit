@@ -1,0 +1,13 @@
+# billy-callback -- Cloudflare Worker config (free plan, workers.dev subdomain)
+# Used by Cloudflare Workers Builds (Git integration) with root directory "worker".
+# Secrets are NEVER stored here; CALLBACK_SECRET / PULL_TOKEN / OPERATOR_PHRASE
+# are set on the Worker itself and persist across deploys.
+
+name = "billy-callback"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "CALLBACKS_KV"
+id = "0419020f6ffc40dfb3dc0eb9afbe126e"
