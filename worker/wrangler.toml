@@ -1,0 +1,48 @@
+# ============================================================================
+# CLONE-KIT TEMPLATE -- Cloudflare Worker config for your clone's Worker.
+# Replace every __CLONE_...__ placeholder before deploying (see
+# README-TEMPLATE.md in this directory for the full walkthrough).
+# Secrets are NEVER stored in this file; set them with `wrangler secret put`.
+# ============================================================================
+
+name = "__CLONE_WORKER_NAME__"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# --- Durable callback storage (required for the operator channel) ----------
+# Create the namespace once in YOUR Cloudflare account:
+#   wrangler kv namespace create CALLBACKS_KV
+# then paste the returned id below, replacing the placeholder.
+# Without this binding the Worker still runs, in log-only mode -- but the
+# operator channel (/operator) stores its queue in this namespace, and in
+# log-only mode your daemon poller cannot pull the queue, so binding
+# CALLBACKS_KV is REQUIRED for the operator channel to function.
+[[kv_namespaces]]
+binding = "CALLBACKS_KV"
+id = "__CLONE_KV_NAMESPACE_ID__"
+
+# --- Secrets (set each with `wrangler secret put <NAME>`) --------------------
+#   CALLBACK_SECRET       shared secret venues present on POST /callback
+#   PULL_TOKEN            bearer token your daemon presents to pull records
+#   OPERATOR_PHRASE       your operator access phrase for /operator, OR
+#   OPERATOR_PHRASE_HASH  SHA-256 hex of that phrase (either form works;
+#                         if both are set, either may match; if NEITHER is
+#                         set, /operator answers 503)
+# These names are configuration keys the code reads at runtime. Never write
+# a secret VALUE into this file or into index.js.
+
+# --- Beacon-pack static files (optional) ------------------------------------
+# The beacon pack (agent-card.json, agent.json, price.json, llms.txt,
+# agents.txt, proof.json, openapi.json) can be served from a ./public
+# directory. The Worker also serves its built-in copies natively, so this
+# binding is optional. To enable it, drop the files into ./public and
+# uncomment:
+# [assets]
+# directory = "./public"
+# binding = "ASSETS"
+
+# --- PROXY MODE (optional; leave unset to run standalone) -------------------
+# When a Cloudflare Tunnel origin fronts your clone's local Shield/Oracle:
+# [vars]
+# TUNNEL_ORIGIN = "https://__CLONE_TUNNEL_HOST__"
