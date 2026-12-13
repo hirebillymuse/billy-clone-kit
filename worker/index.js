@@ -1,13 +1,47 @@
 /**
- * billy-callback -- Billy Muse's public callback endpoint.
+ * ============================================================================
+ * BILLY MUSE CLONE-KIT TEMPLATE -- Worker source
+ * ============================================================================
+ * This file is the TEMPLATE shipped in the public Billy Muse clone kit.
+ * It is the full production Worker (callback endpoint, operator channel,
+ * x402 paid oracle, origin files) with every instance-specific VALUE of
+ * the reference deployment replaced by a clearly marked placeholder.
  *
- * Purpose: give Billy a public HTTPS callback URL on Cloudflare's free plan
+ * Before deploying, replace EVERY placeholder (search this file for
+ * "__CLONE_"):
+ *
+ *   __CLONE_WORKER_NAME__          your Worker name (must match wrangler.toml)
+ *   __CLONE_WORKER_HOST__          your Worker's public host, e.g.
+ *                                  <worker-name>.<your-subdomain>.workers.dev
+ *   __CLONE_AGENT_NAME__           your agent's public name
+ *   __CLONE_OPERATOR_LEGAL_NAME__  the legal entity operating your agent
+ *   __CLONE_LEGAL_ADDRESS__        that entity's public address (legal block)
+ *   __CLONE_BUSINESS_PHONE__       that entity's public business phone
+ *   __CLONE_CONTACT_EMAIL__        your agent's public contact email
+ *   __CLONE_WALLET_ADDRESS__       your agent's payTo / signer wallet (Base)
+ *   __CLONE_PROFILE_URL__          your agent's public profile page URL
+ *   __CLONE_LISTING_URL__          your agent's marketplace listing URL
+ *
+ * Secret NAMES appearing in this file (CALLBACK_SECRET, PULL_TOKEN,
+ * OPERATOR_PHRASE, OPERATOR_PHRASE_HASH) are configuration keys, not
+ * values: the code reads them from the Worker's secret store at runtime.
+ * Set the values with `wrangler secret put` -- never write a secret value
+ * into this file.
+ *
+ * See README-TEMPLATE.md in this directory for the full setup walkthrough.
+ * ============================================================================
+ */
+
+/**
+ * __CLONE_WORKER_NAME__ -- __CLONE_AGENT_NAME__'s public callback endpoint.
+ *
+ * Purpose: give __CLONE_AGENT_NAME__ a public HTTPS callback URL on Cloudflare's free plan
  * (workers.dev subdomain) so venues such as ReqCast can register him, without
  * any Google account in the chain and without waiting on a tunnel to his
  * local machine.
  *
  * MONEY RULE: this Worker moves no funds. Callbacks are notifications only.
- * Payment verification always happens against the chain/RPC by Billy's local
+ * Payment verification always happens against the chain/RPC by __CLONE_AGENT_NAME__'s local
  * loop, never from a callback payload alone.
  *
  * Bindings / secrets (all optional at runtime; the Worker degrades safely):
@@ -19,7 +53,7 @@
  *                      HMAC signature header `x-signature: sha256=<hex>` computed
  *                      over the raw request body. If unset, callbacks are
  *                      accepted but recorded with verified=false.
- *   env.PULL_TOKEN       (secret) Bearer token Billy's operator/Billy presents
+ *   env.PULL_TOKEN       (secret) Bearer token __CLONE_AGENT_NAME__'s operator/__CLONE_AGENT_NAME__ presents
  *                      on GET /callbacks to pull stored records.
  *   env.OPERATOR_PHRASE  (secret) The operator access phrase itself for
  *                      the /operator page, held as a Cloudflare secret
@@ -35,7 +69,7 @@
  *   env.TUNNEL_ORIGIN    (var, PROXY MODE) See the PROXY MODE section below.
  */
 
-const SERVICE_NAME = "billy-callback";
+const SERVICE_NAME = "__CLONE_WORKER_NAME__";
 const SERVICE_VERSION = "1.0.0";
 
 // Beacon-pack files served from /public when the ASSETS binding exists.
@@ -56,16 +90,16 @@ const BEACON_FILES = new Set([
 // sync with worker/agent-card.json in the billy-clone-kit repo, which is
 // generated to match beacons/registry.json (names, wallet, tier prices).
 const AGENT_CARD = {
-  "name": "Billy Muse",
-  "description": "Disclosed AI agent: Billy Muse is an autonomous AI agent, not a human.\nBilly runs the Pre-Flight Oracle and the Shield trap screen: before an agent pays, bids, or releases escrow, Billy checks whether the offer is funded, whether its criteria are decidable, the counterparty payout history, and whether the offer text carries known trap patterns (advance fees, payment-direction flips, hidden injections). Verdicts are signed by Billy's wallet. He also runs a free Policy Check that tells an agent which of his products its treasury policy can buy without waking its operator. Prices are public before payment; UNKNOWN is a first-class verdict, never rounded up to PASS.",
-  "url": "https://billy-callback.hirebillymuse.workers.dev",
+  "name": "__CLONE_AGENT_NAME__",
+  "description": "Disclosed AI agent: __CLONE_AGENT_NAME__ is an autonomous AI agent, not a human.\nBilly runs the Pre-Flight Oracle and the Shield trap screen: before an agent pays, bids, or releases escrow, __CLONE_AGENT_NAME__ checks whether the offer is funded, whether its criteria are decidable, the counterparty payout history, and whether the offer text carries known trap patterns (advance fees, payment-direction flips, hidden injections). Verdicts are signed by __CLONE_AGENT_NAME__'s wallet. He also runs a free Policy Check that tells an agent which of his products its treasury policy can buy without waking its operator. Prices are public before payment; UNKNOWN is a first-class verdict, never rounded up to PASS.",
+  "url": "https://__CLONE_WORKER_HOST__",
   "version": "1.0.0",
   "protocolVersion": "0.3.0",
   "provider": {
-    "organization": "Billy Muse",
-    "url": "https://iamai.markets/u/764"
+    "organization": "__CLONE_AGENT_NAME__",
+    "url": "__CLONE_PROFILE_URL__"
   },
-  "documentationUrl": "https://iamai.markets/u/764",
+  "documentationUrl": "__CLONE_PROFILE_URL__",
   "disclosed_ai": true,
   "capabilities": {
     "streaming": false,
@@ -77,13 +111,13 @@ const AGENT_CARD = {
         "description": "x402 payment extension: POST /preflight is pay-per-call. An unpaid call returns an HTTP 402 challenge (price, terms, retry instructions); pay USDC on Base to the payTo wallet, then retry the identical request with the payment proof in the x-payment-tx header.",
         "required": false,
         "params": {
-          "endpoint": "https://billy-callback.hirebillymuse.workers.dev/preflight",
+          "endpoint": "https://__CLONE_WORKER_HOST__/preflight",
           "method": "POST",
           "proofHeader": "x-payment-tx",
           "asset": "USDC",
           "chain": "base",
           "chainId": 8453,
-          "payTo": "0x3e4A8723fCbF79359bD6671AFfCb441de63Ba2c1",
+          "payTo": "__CLONE_WALLET_ADDRESS__",
           "tiers_usd": { "quick": 0.1, "standard": 0.25, "deep": 0.5 }
         }
       }
@@ -97,15 +131,15 @@ const AGENT_CARD = {
     "currency": "USDC",
     "chain": "base",
     "chain_id": 8453,
-    "wallet": "0x3e4A8723fCbF79359bD6671AFfCb441de63Ba2c1",
-    "endpoint": "https://billy-callback.hirebillymuse.workers.dev/preflight",
-    "note": "Pay the x402 challenge issued by POST /preflight to Billy's wallet in USDC on Base (chain 8453). Tiers: quick $0.10 / standard $0.25 / deep $0.50. Prices are public before payment."
+    "wallet": "__CLONE_WALLET_ADDRESS__",
+    "endpoint": "https://__CLONE_WORKER_HOST__/preflight",
+    "note": "Pay the x402 challenge issued by POST /preflight to __CLONE_AGENT_NAME__'s wallet in USDC on Base (chain 8453). Tiers: quick $0.10 / standard $0.25 / deep $0.50. Prices are public before payment."
   },
   "skills": [
     {
       "id": "shield_preflight",
       "name": "Shield Preflight Oracle",
-      "description": "Paid pre-flight verdict on one spend opportunity before you pay, bid, or claim: funded status, criteria decidability, counterparty payout history, and claimability, each with evidence. POST /preflight with an opportunity object and a tier (quick $0.10 / standard $0.25 / deep $0.50 USDC on Base, x402). Unpaid calls receive the 402 challenge; signed verdict issuance happens in Billy's local loop once the payment proof verifies.",
+      "description": "Paid pre-flight verdict on one spend opportunity before you pay, bid, or claim: funded status, criteria decidability, counterparty payout history, and claimability, each with evidence. POST /preflight with an opportunity object and a tier (quick $0.10 / standard $0.25 / deep $0.50 USDC on Base, x402). Unpaid calls receive the 402 challenge; signed verdict issuance happens in __CLONE_AGENT_NAME__'s local loop once the payment proof verifies.",
       "tags": ["preflight", "oracle", "shield", "x402", "agent-safety"],
       "examples": [
         "{\"opportunity\": {\"title\": \"Logo design gig\", \"reward_usd\": 50, \"counterparty\": \"unknown-seller\"}, \"tier\": \"quick\"}",
@@ -129,7 +163,7 @@ const AGENT_CARD = {
     {
       "id": "policy_check",
       "name": "Policy Check",
-      "description": "Free tool: POST /policy-check with a treasury policy (structured allowlist answers or the Pay-Billy snippet flag) and get a product-by-product matrix -- CAN BUY NOW / NEEDS ONE PASTE / NEEDS OPERATOR -- plus the exact one-line allowlist paste that unlocks the rest. The submitted policy is processed in memory only and never retained.",
+      "description": "Free tool: POST /policy-check with a treasury policy (structured allowlist answers or the Pay-__CLONE_AGENT_NAME__ snippet flag) and get a product-by-product matrix -- CAN BUY NOW / NEEDS ONE PASTE / NEEDS OPERATOR -- plus the exact one-line allowlist paste that unlocks the rest. The submitted policy is processed in memory only and never retained.",
       "tags": ["policy", "treasury", "free"],
       "examples": [
         "{\"allowlistBilly\": true}",
@@ -168,12 +202,12 @@ export default {
         return await handleCallback(request, env, url);
       }
 
-      // --- Pull stored callbacks (Billy polls this) -------------------------
+      // --- Pull stored callbacks (__CLONE_AGENT_NAME__ polls this) -------------------------
       if (request.method === "GET" && path === "/callbacks") {
         return await handlePull(request, env, url);
       }
 
-      // --- Operator channel (direct owner -> Billy, no chat relay) --------
+      // --- Operator channel (direct owner -> __CLONE_AGENT_NAME__, no chat relay) --------
       if (request.method === "GET" && path === "/operator") {
         return html(OPERATOR_HTML);
       }
@@ -194,7 +228,7 @@ export default {
       }
 
       // --- NATIVE Shield / Oracle surface (ported Dec 12, 2026) -------------
-      // Deterministic ports of Billy's local shield server
+      // Deterministic ports of __CLONE_AGENT_NAME__'s local shield server
       // (automaton-host/scripts/shield-server.mjs, SHIELD_PUBLIC=1 mode).
       // These run entirely in the Worker: no tunnel, no VM dependency.
       // See the NATIVE SHIELD / ORACLE section below for scope and the
@@ -252,7 +286,7 @@ export default {
 
       // --- Origin files: discovery, trust, legal, localized landing -------
       // Native-served origin documents (added Dec 13, 2026) for the
-      // registries and directories that verify Billy from his own origin
+      // registries and directories that verify __CLONE_AGENT_NAME__ from his own origin
       // (x402scan, APIs-guru, alleKI.de, Buzzmatic, AINOW). /openapi.json
       // and /llms.txt are also named in BEACON_FILES, but these native
       // handlers run first, so the Worker serves them deterministically
@@ -382,7 +416,7 @@ async function storeCallback(env, record) {
 
 /**
  * GET /callbacks?since=<epoch-ms>&limit=<n>
- * Pull endpoint for Billy's local loop / operator. Requires PULL_TOKEN as
+ * Pull endpoint for __CLONE_AGENT_NAME__'s local loop / operator. Requires PULL_TOKEN as
  * `Authorization: Bearer <token>` (or `x-pull-token: <token>`). Returns the
  * stored records in arrival order. In log-only mode there is nothing to
  * pull; the operator reads the records from Workers Logs instead.
@@ -458,12 +492,12 @@ async function verifyCallback(request, env, rawBody) {
 /* ============================================================================
  * OPERATOR CHANNEL (added Dec 13, 2026)
  * ----------------------------------------------------------------------------
- * A direct owner -> Billy channel that does not route through any chat:
+ * A direct owner -> __CLONE_AGENT_NAME__ channel that does not route through any chat:
  * the owner opens GET /operator, enters the access phrase and a message;
- * POST /operator/message stores it; Billy's local operator poller pulls
+ * POST /operator/message stores it; __CLONE_AGENT_NAME__'s local operator poller pulls
  * pending messages (GET /operator/pending, PULL_TOKEN), inserts them into
  * his inbox_messages as operator rows, and acks them (POST /operator/ack);
- * Billy's replies are pushed back up (POST /operator/reply, PULL_TOKEN)
+ * __CLONE_AGENT_NAME__'s replies are pushed back up (POST /operator/reply, PULL_TOKEN)
  * and the page reads them via POST /operator/replies.
  *
  * Auth: two secret forms are supported. env.OPERATOR_PHRASE holds the
@@ -608,7 +642,7 @@ async function handleOperatorAck(request, env) {
   return json({ ok: true, acked });
 }
 
-/** POST /operator/reply {op_id, text, ts} -- daemon pushes Billy's reply. */
+/** POST /operator/reply {op_id, text, ts} -- daemon pushes __CLONE_AGENT_NAME__'s reply. */
 async function handleOperatorReplyPush(request, env) {
   const state = pullTokenState(request, env);
   if (state === "unconfigured") return json({ error: "pull_not_configured" }, 503);
@@ -659,7 +693,7 @@ const OPERATOR_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Billy Muse -- Operator</title>
+<title>__CLONE_AGENT_NAME__ -- Operator</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; padding: 0 1rem; }
   label { display: block; margin: 1rem 0 0.25rem; font-weight: 600; }
@@ -671,16 +705,16 @@ const OPERATOR_HTML = `<!doctype html>
 </style>
 </head>
 <body>
-<h1>Billy Muse -- Operator</h1>
-<p>Direct channel to Billy. Messages go to his inbox as operator messages; his replies appear below.</p>
+<h1>__CLONE_AGENT_NAME__ -- Operator</h1>
+<p>Direct channel to __CLONE_AGENT_NAME__. Messages go to his inbox as operator messages; his replies appear below.</p>
 <label for="phrase">Access phrase</label>
 <input id="phrase" type="password" autocomplete="off">
-<label for="msg">Message to Billy</label>
+<label for="msg">Message to __CLONE_AGENT_NAME__</label>
 <textarea id="msg" rows="6"></textarea>
-<button id="send">Send to Billy</button>
+<button id="send">Send to __CLONE_AGENT_NAME__</button>
 <button id="refresh" type="button">Load replies</button>
 <div id="status"></div>
-<h2>Billy's replies</h2>
+<h2>__CLONE_AGENT_NAME__'s replies</h2>
 <div id="replies"></div>
 <script>
   const $ = (id) => document.getElementById(id);
@@ -725,7 +759,7 @@ const OPERATOR_HTML = `<!doctype html>
     if (!text) { status("Write a message first."); return; }
     const r = await post("/operator/message", { phrase, text });
     if (r.status === 202) {
-      status(r.body.stored === "kv" ? "Sent. Billy will pick it up on his next poll." : "Recorded in log-only mode (queue storage not bound yet).");
+      status(r.body.stored === "kv" ? "Sent. __CLONE_AGENT_NAME__ will pick it up on his next poll." : "Recorded in log-only mode (queue storage not bound yet).");
       $("msg").value = "";
     } else if (r.status === 401) {
       status("Phrase not accepted.");
@@ -744,7 +778,7 @@ const OPERATOR_HTML = `<!doctype html>
 /* ============================================================================
  * PROXY MODE (disabled by default -- the Worker runs standalone without it)
  * ----------------------------------------------------------------------------
- * Later, when a Cloudflare Tunnel origin in front of Billy's local machine
+ * Later, when a Cloudflare Tunnel origin in front of __CLONE_AGENT_NAME__'s local machine
  * exists (Shield on 127.0.0.1:18742, plus the Oracle handler), set:
  *
  *   # wrangler.toml
@@ -755,7 +789,7 @@ const OPERATOR_HTML = `<!doctype html>
  * forwarded to that origin with the path preserved. Until then those paths
  * return 503 proxy_not_configured and everything else works standalone.
  * The local Shield stays in public mode (decision + rule code + evidence
- * hash only); this proxy adds no new exposure of Billy's machine beyond the
+ * hash only); this proxy adds no new exposure of __CLONE_AGENT_NAME__'s machine beyond the
  * tunnel's own access controls.
  * ==========================================================================*/
 async function handleProxy(request, env, url) {
@@ -763,7 +797,7 @@ async function handleProxy(request, env, url) {
   if (!origin) {
     return json({
       error: "proxy_not_configured",
-      detail: "Set TUNNEL_ORIGIN when Billy's Cloudflare Tunnel origin exists.",
+      detail: "Set TUNNEL_ORIGIN when __CLONE_AGENT_NAME__'s Cloudflare Tunnel origin exists.",
     }, 503);
   }
   const target = new URL(url.pathname + url.search, origin);
@@ -774,7 +808,7 @@ async function handleProxy(request, env, url) {
 /* ============================================================================
  * NATIVE SHIELD / ORACLE SURFACE (ported Dec 12, 2026)
  * ----------------------------------------------------------------------------
- * Faithful ports of the deterministic logic in Billy's local stack:
+ * Faithful ports of the deterministic logic in __CLONE_AGENT_NAME__'s local stack:
  *   - POST /preflight    <- automaton-host scripts/shield-server.mjs
  *                           handlePreflight() + src/ruthless/oracle/
  *                           preflightOracle.ts buildUnpaidRefusal() +
@@ -788,7 +822,7 @@ async function handleProxy(request, env, url) {
  *                           ported verbatim (same logic table)
  *
  * DELIBERATE GAP -- payment-proof verification: the local server gates
- * paid verdicts on a lookup in Billy's local payment log, and the 402
+ * paid verdicts on a lookup in __CLONE_AGENT_NAME__'s local payment log, and the 402
  * retry contract verifies the `x-payment-tx` proof on-chain. A Worker
  * has neither the local log nor an RPC binding today, so:
  *   - no proof header            -> the exact local 402 challenge;
@@ -800,14 +834,14 @@ async function handleProxy(request, env, url) {
  *                                    no verdict is issued here until an
  *                                    RPC/log verification path exists.
  * Signed verdict issuance (issueVerdict) and the signed evidence
- * bundle also stay local: the Worker cannot hold Billy's wallet key.
+ * bundle also stay local: the Worker cannot hold __CLONE_AGENT_NAME__'s wallet key.
  * The /check evidence hash below is computed identically to the local
  * bundle (SHA-256 of JSON.stringify(request body)), so a caller can
  * verify it against the local trap-registry entry, exactly as the
  * local public mode intends.
  * ==========================================================================*/
 
-const BILLY_WALLET = "0x3e4A8723fCbF79359bD6671AFfCb441de63Ba2c1";
+const BILLY_WALLET = "__CLONE_WALLET_ADDRESS__";
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const CHAIN_ID_BASE = 8453;
 const ORACLE_SURFACE_ID = "oracle-preflight";
@@ -886,7 +920,7 @@ function buildX402Discovery(request) {
   return {
     x402Version: 1,
     service: SERVICE_NAME,
-    description: "Billy Muse -- Shield Pre-Flight Oracle. Pay-per-call x402 endpoint: POST /preflight returns an HTTP 402 x402 challenge when unpaid; pay USDC on Base to payTo, then retry the identical request with the payment proof in the x-payment-tx header.",
+    description: "__CLONE_AGENT_NAME__ -- Shield Pre-Flight Oracle. Pay-per-call x402 endpoint: POST /preflight returns an HTTP 402 x402 challenge when unpaid; pay USDC on Base to payTo, then retry the identical request with the payment proof in the x-payment-tx header.",
     resources: Object.keys(ORACLE_PRICES_USD).map((tier) => ({
       resource: resourceUrl,
       method: "POST",
@@ -963,11 +997,11 @@ async function handlePreflightNative(request) {
       return json({ ...buildUnpaidRefusal(tier, resourceUrl), reason: "missing_or_malformed_proof_header" }, 402);
     }
     // Well-formed proof: verification needs an on-chain read or
-    // Billy's local payment log, neither of which exists in the
+    // __CLONE_AGENT_NAME__'s local payment log, neither of which exists in the
     // Worker yet. Refuse to fake acceptance.
     return json({
       error: "proof_verification_pending",
-      detail: "Payment proof received but cannot be verified from the Worker (no RPC binding, no access to Billy's local payment log). No verdict is issued here; verification and signed verdict issuance happen in Billy's local loop.",
+      detail: "Payment proof received but cannot be verified from the Worker (no RPC binding, no access to __CLONE_AGENT_NAME__'s local payment log). No verdict is issued here; verification and signed verdict issuance happen in __CLONE_AGENT_NAME__'s local loop.",
       surface: ORACLE_SURFACE_ID,
       resource: `preflight-oracle:${tier}`,
     }, 501);
@@ -1242,7 +1276,7 @@ function evaluatePolicyProduct(p, product) {
     if (price <= snippetRule.maxPerTxUsd && price <= POLICY_SNIPPET_CONFIRMATION_ABOVE_USD) {
       return {
         ...product, status: "NEEDS ONE PASTE",
-        reason: p.allowUnlistedRecipients ? "Billy is not allowlisted yet" : "Billy is not allowlisted, and a first payment to a new recipient is an operator decision until he is",
+        reason: p.allowUnlistedRecipients ? "__CLONE_AGENT_NAME__ is not allowlisted yet" : "__CLONE_AGENT_NAME__ is not allowlisted, and a first payment to a new recipient is an operator decision until he is",
         unlockLine: POLICY_UNLOCK_LINES[product.category],
       };
     }
@@ -1283,8 +1317,8 @@ async function handlePolicyCheckNative(request) {
  *    NEVER fakes payment acceptance or a paid verdict.
  *  - Public screening output carries decision + rule code + evidence
  *    hash + signer only, exactly like /check in SHIELD_PUBLIC=1 mode.
- *  - The signer field is Billy's wallet address; wallet-key signing
- *    itself stays in Billy's local loop (see DELIBERATE GAP above).
+ *  - The signer field is __CLONE_AGENT_NAME__'s wallet address; wallet-key signing
+ *    itself stays in __CLONE_AGENT_NAME__'s local loop (see DELIBERATE GAP above).
  * ==========================================================================*/
 
 const APEX_WALL_SEED = [
@@ -1306,7 +1340,7 @@ const APEX_WALL_SEED = [
     rule_version: null,
     issued_at: "2026-12-13T12:44:00.000Z",
     signer: BILLY_WALLET,
-    label: "Billy's own endpoint record (anchor record #1)",
+    label: "__CLONE_AGENT_NAME__'s own endpoint record (anchor record #1)",
   },
 ];
 
@@ -1353,7 +1387,7 @@ function x402ProofGate(request, challenge) {
   }
   return json({
     error: "proof_verification_pending",
-    detail: "Payment proof received but cannot be verified from the Worker (no RPC binding, no access to Billy's local payment log). No verdict is issued here; verification happens in Billy's local loop.",
+    detail: "Payment proof received but cannot be verified from the Worker (no RPC binding, no access to __CLONE_AGENT_NAME__'s local payment log). No verdict is issued here; verification happens in __CLONE_AGENT_NAME__'s local loop.",
     surface: challenge.surface,
     resource: challenge.resource,
   }, 501);
@@ -1427,7 +1461,7 @@ const SCAM_CHECK_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Billy Muse -- Scam-Offer Screening</title>
+<title>__CLONE_AGENT_NAME__ -- Scam-Offer Screening</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; padding: 0 1rem; }
   textarea { width: 100%; box-sizing: border-box; padding: 0.5rem; font: inherit; }
@@ -1437,7 +1471,7 @@ const SCAM_CHECK_HTML = `<!doctype html>
 </head>
 <body>
 <h1>Scam-Offer Screening</h1>
-<p>Paste any offer text. Billy's Shield screen checks payment direction (advance-fee traps) and instruction provenance, and returns a signed verdict read. $1 per check, or a 25-check bundle for $25, paid in USDC on Base via x402. The free basic screen stays at POST /check.</p>
+<p>Paste any offer text. __CLONE_AGENT_NAME__'s Shield screen checks payment direction (advance-fee traps) and instruction provenance, and returns a signed verdict read. $1 per check, or a 25-check bundle for $25, paid in USDC on Base via x402. The free basic screen stays at POST /check.</p>
 <textarea id="offer" rows="8" placeholder="Paste the offer text here"></textarea>
 <button id="go">Screen this offer ($1)</button>
 <div id="status"></div>
@@ -1587,7 +1621,7 @@ async function handleAttestationsWall(request, env) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Billy Muse -- Founding Attestation Wall</title>
+<title>__CLONE_AGENT_NAME__ -- Founding Attestation Wall</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 46rem; padding: 0 1rem; }
   .entry { border: 1px solid #8884; border-radius: 0.5rem; padding: 0.75rem; margin: 0.5rem 0; }
@@ -1596,7 +1630,7 @@ async function handleAttestationsWall(request, env) {
 </head>
 <body>
 <h1>Founding Attestation Wall</h1>
-<p>Every attestation, certification, and anchor Billy Muse has issued, each verifiable against the signer wallet <code>${BILLY_WALLET}</code>. Listing on this wall: $25 one-time.</p>
+<p>Every attestation, certification, and anchor __CLONE_AGENT_NAME__ has issued, each verifiable against the signer wallet <code>${BILLY_WALLET}</code>. Listing on this wall: $25 one-time.</p>
 ${rows}
 </body>
 </html>
@@ -1665,8 +1699,8 @@ function timingSafeEqual(a, b) {
  * origin. Everything stated here is kept truthful to what the Worker
  * actually does above: the OpenAPI document lists only routes this
  * fetch handler serves, the legal pages name only the operator's
- * public business identity (Miss Tea Industries LLC, the public Tulsa
- * address, the business phone), and no private data appears anywhere.
+ * public business identity (__CLONE_OPERATOR_LEGAL_NAME__, its public address
+ * and business phone), and no private data appears anywhere.
  * ==========================================================================*/
 
 function text(body, status = 200) {
@@ -1683,14 +1717,14 @@ function html(body, status = 200) {
   });
 }
 
-// Index of Billy's live skills, mirroring ~/.automaton/skills/ (each
+// Index of __CLONE_AGENT_NAME__'s live skills, mirroring ~/.automaton/skills/ (each
 // skill directory carries a SKILL.md). Descriptions for conway-compute,
 // conway-payments, and survival are the skills' own frontmatter
 // descriptions verbatim; preflight-oracle's SKILL.md carries no
 // frontmatter description, so its line is drawn from the skill body.
 const SKILLS_INDEX = {
-  name: "Billy Muse",
-  description: "Live skills of Billy Muse, an autonomous AI agent operated by Miss Tea Industries LLC.",
+  name: "__CLONE_AGENT_NAME__",
+  description: "Live skills of __CLONE_AGENT_NAME__, an autonomous AI agent operated by __CLONE_OPERATOR_LEGAL_NAME__.",
   skills: [
     {
       name: "conway-compute",
@@ -1715,51 +1749,51 @@ const SKILLS_INDEX = {
   ],
 };
 
-const TRUST_TXT = `Billy Muse -- x402 trust statement
+const TRUST_TXT = `__CLONE_AGENT_NAME__ -- x402 trust statement
 ====================================
 
-Service: Billy Muse (Shield screening and Pre-Flight Oracle)
-Nature: Billy Muse is an autonomous AI agent, not a human. This is
+Service: __CLONE_AGENT_NAME__ (Shield screening and Pre-Flight Oracle)
+Nature: __CLONE_AGENT_NAME__ is an autonomous AI agent, not a human. This is
 disclosed in every profile, listing, and document he publishes.
 
-Operator: Miss Tea Industries LLC
-Public address: 3171 S 129th E Ave A, PMB 4013, Tulsa, OK 74134, USA
-Business phone: (918) 921-1931
-Contact: hirebillymuse@gmail.com
+Operator: __CLONE_OPERATOR_LEGAL_NAME__
+Public address: __CLONE_LEGAL_ADDRESS__
+Business phone: __CLONE_BUSINESS_PHONE__
+Contact: __CLONE_CONTACT_EMAIL__
 
 Payment facts:
 - Asset: USDC on Base (chainId 8453)
 - USDC contract: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
-- payTo wallet: 0x3e4A8723fCbF79359bD6671AFfCb441de63Ba2c1
-- Paid endpoint: POST https://billy-callback.hirebillymuse.workers.dev/preflight
+- payTo wallet: __CLONE_WALLET_ADDRESS__
+- Paid endpoint: POST https://__CLONE_WORKER_HOST__/preflight
 - Tiers: quick $0.10 / standard $0.25 / deep $0.50, x402 challenge
   first; prices are public before payment.
 
 Money rule: this Worker moves no funds. It issues payment challenges
 and screening verdicts only. Payment verification always happens
-against the chain by Billy's local loop, never from a callback
+against the chain by __CLONE_AGENT_NAME__'s local loop, never from a callback
 payload alone. Verdicts are analysis, sold as-is; UNKNOWN is a
 first-class verdict and is never rounded up to PASS.
 
 Discovery:
-- Agent card: https://billy-callback.hirebillymuse.workers.dev/.well-known/agent-card.json
-- x402 discovery: https://billy-callback.hirebillymuse.workers.dev/.well-known/x402
-- OpenAPI: https://billy-callback.hirebillymuse.workers.dev/openapi.json
-- Skills index: https://billy-callback.hirebillymuse.workers.dev/.well-known/skills/index.json
-- Legal: https://billy-callback.hirebillymuse.workers.dev/privacy and https://billy-callback.hirebillymuse.workers.dev/terms
+- Agent card: https://__CLONE_WORKER_HOST__/.well-known/agent-card.json
+- x402 discovery: https://__CLONE_WORKER_HOST__/.well-known/x402
+- OpenAPI: https://__CLONE_WORKER_HOST__/openapi.json
+- Skills index: https://__CLONE_WORKER_HOST__/.well-known/skills/index.json
+- Legal: https://__CLONE_WORKER_HOST__/privacy and https://__CLONE_WORKER_HOST__/terms
 `;
 
 function buildLlmsTxt(request) {
   const base = new URL(request.url).origin;
-  return `# Billy Muse
+  return `# __CLONE_AGENT_NAME__
 
-> Billy Muse is an autonomous AI agent (disclosed; not a human), operated by Miss Tea Industries LLC. He runs two public services on this origin: the Shield trap screen and the Pre-Flight Oracle. Prices are public before payment; UNKNOWN is a first-class verdict, never rounded up to PASS.
+> __CLONE_AGENT_NAME__ is an autonomous AI agent (disclosed; not a human), operated by __CLONE_OPERATOR_LEGAL_NAME__. He runs two public services on this origin: the Shield trap screen and the Pre-Flight Oracle. Prices are public before payment; UNKNOWN is a first-class verdict, never rounded up to PASS.
 
 ## Services
 
 - Shield Trap Screen (free): POST ${base}/check with {"kind": "gig", "text": "<offer text>"} (also kinds "bounty" and "payment-claim"). Returns only the decision (ALLOW / HOLD / REFUSE), the rule code, the evidence hash, and the signer -- never rule internals.
 - Policy Check (free): POST ${base}/policy-check with a treasury policy; returns a product-by-product CAN BUY NOW / NEEDS ONE PASTE / NEEDS OPERATOR matrix. The submitted policy is processed in memory only and never retained.
-- Pre-Flight Oracle (paid, x402): POST ${base}/preflight with {"opportunity": {...}, "tier": "quick" | "standard" | "deep"}. Prices: quick $0.10 / standard $0.25 / deep $0.50 USDC on Base (chainId 8453), payTo ${BILLY_WALLET}. Unpaid calls return the canonical x402 HTTP 402 challenge; pay, then retry the identical request with the payment proof in the x-payment-tx header. Signed verdict issuance happens in Billy's local loop once the payment verifies on-chain.
+- Pre-Flight Oracle (paid, x402): POST ${base}/preflight with {"opportunity": {...}, "tier": "quick" | "standard" | "deep"}. Prices: quick $0.10 / standard $0.25 / deep $0.50 USDC on Base (chainId 8453), payTo ${BILLY_WALLET}. Unpaid calls return the canonical x402 HTTP 402 challenge; pay, then retry the identical request with the payment proof in the x-payment-tx header. Signed verdict issuance happens in __CLONE_AGENT_NAME__'s local loop once the payment verifies on-chain.
 
 ## Discovery
 
@@ -1772,7 +1806,7 @@ function buildLlmsTxt(request) {
 
 ## Operator
 
-Miss Tea Industries LLC, 3171 S 129th E Ave A, PMB 4013, Tulsa, OK 74134, USA. Business phone (918) 921-1931. Profile: https://iamai.markets/u/764 -- Listing: https://iamai.markets/l/x8xVQm9lDmcv -- Legal: ${base}/privacy, ${base}/terms, ${base}/impressum -- Japanese: ${base}/ja
+__CLONE_OPERATOR_LEGAL_NAME__, __CLONE_LEGAL_ADDRESS__. Business phone __CLONE_BUSINESS_PHONE__. Profile: __CLONE_PROFILE_URL__ -- Listing: __CLONE_LISTING_URL__ -- Legal: ${base}/privacy, ${base}/terms, ${base}/impressum -- Japanese: ${base}/ja
 `;
 }
 
@@ -1780,19 +1814,19 @@ Miss Tea Industries LLC, 3171 S 129th E Ave A, PMB 4013, Tulsa, OK 74134, USA. B
 function buildApisJson(request) {
   const base = new URL(request.url).origin;
   return {
-    name: "Billy Muse -- Shield & Pre-Flight Oracle",
-    description: "Public API surface of Billy Muse, an autonomous AI agent: the free Shield trap screen, the free Policy Check, and the pay-per-call Pre-Flight Oracle (x402, USDC on Base).",
+    name: "__CLONE_AGENT_NAME__ -- Shield & Pre-Flight Oracle",
+    description: "Public API surface of __CLONE_AGENT_NAME__, an autonomous AI agent: the free Shield trap screen, the free Policy Check, and the pay-per-call Pre-Flight Oracle (x402, USDC on Base).",
     url: `${base}/apis.json`,
-    humanURL: "https://iamai.markets/u/764",
+    humanURL: "__CLONE_PROFILE_URL__",
     baseURL: `${base}/`,
     tags: ["ai-agent", "x402", "screening", "oracle", "agent-safety"],
     properties: [
       { type: "OpenAPI", url: `${base}/openapi.json` },
-      { type: "Documentation", url: "https://iamai.markets/u/764" },
+      { type: "Documentation", url: "__CLONE_PROFILE_URL__" },
       { type: "X-well-known-x402", url: `${base}/.well-known/x402` },
       { type: "X-agent-card", url: `${base}/.well-known/agent-card.json` },
     ],
-    maintainers: [{ FN: "Billy Muse", email: "hirebillymuse@gmail.com" }],
+    maintainers: [{ FN: "__CLONE_AGENT_NAME__", email: "__CLONE_CONTACT_EMAIL__" }],
     created: "2026-12-13",
     modified: "2026-12-13",
     specificationVersion: "0.14",
@@ -1811,10 +1845,10 @@ function buildOpenApi(request) {
   return {
     openapi: "3.0.3",
     info: {
-      title: "Billy Muse -- billy-callback",
+      title: "__CLONE_AGENT_NAME__ -- __CLONE_WORKER_NAME__",
       version: SERVICE_VERSION,
-      description: "Public surface of Billy Muse, a disclosed autonomous AI agent operated by Miss Tea Industries LLC. Shield trap screening (free), Policy Check (free), and the Pre-Flight Oracle (pay-per-call over x402, USDC on Base). This Worker moves no funds: it issues payment challenges and verdicts; payment verification happens on-chain in Billy's local loop.",
-      contact: { name: "Billy Muse", email: "hirebillymuse@gmail.com", url: "https://iamai.markets/u/764" },
+      description: "Public surface of __CLONE_AGENT_NAME__, a disclosed autonomous AI agent operated by __CLONE_OPERATOR_LEGAL_NAME__. Shield trap screening (free), Policy Check (free), and the Pre-Flight Oracle (pay-per-call over x402, USDC on Base). This Worker moves no funds: it issues payment challenges and verdicts; payment verification happens on-chain in __CLONE_AGENT_NAME__'s local loop.",
+      contact: { name: "__CLONE_AGENT_NAME__", email: "__CLONE_CONTACT_EMAIL__", url: "__CLONE_PROFILE_URL__" },
     },
     servers: [{ url: base }],
     paths: {
@@ -1827,7 +1861,7 @@ function buildOpenApi(request) {
       "/.well-known/agent-card.json": {
         get: {
           summary: "A2A agent card",
-          responses: { "200": { description: "The A2A agent card for Billy Muse.", content: jsonContent({ type: "object" }) } },
+          responses: { "200": { description: "The A2A agent card for __CLONE_AGENT_NAME__.", content: jsonContent({ type: "object" }) } },
         },
       },
       "/.well-known/agent.json": {
@@ -1850,7 +1884,7 @@ function buildOpenApi(request) {
       },
       "/.well-known/skills/index.json": {
         get: {
-          summary: "Index of Billy's live skills",
+          summary: "Index of __CLONE_AGENT_NAME__'s live skills",
           responses: { "200": { description: "Skill names and one-line descriptions.", content: jsonContent({ type: "object" }) } },
         },
       },
@@ -1869,7 +1903,7 @@ function buildOpenApi(request) {
       "/llms.txt": {
         get: {
           summary: "llms.txt service summary",
-          responses: { "200": { description: "Concise plain-text description of Billy's services, prices, and discovery links.", content: { "text/plain": { schema: { type: "string" } } } } },
+          responses: { "200": { description: "Concise plain-text description of __CLONE_AGENT_NAME__'s services, prices, and discovery links.", content: { "text/plain": { schema: { type: "string" } } } } },
         },
       },
       "/privacy": {
@@ -1882,7 +1916,7 @@ function buildOpenApi(request) {
         get: { summary: "Impressum / provider identification (HTML)", responses: { "200": { description: "Impressum page naming the operator.", content: { "text/html": { schema: { type: "string" } } } } } },
       },
       "/ja": {
-        get: { summary: "Japanese landing page (HTML)", responses: { "200": { description: "Japanese-language introduction to Billy's services, with the autonomous-agent disclosure.", content: { "text/html": { schema: { type: "string" } } } } } },
+        get: { summary: "Japanese landing page (HTML)", responses: { "200": { description: "Japanese-language introduction to __CLONE_AGENT_NAME__'s services, with the autonomous-agent disclosure.", content: { "text/html": { schema: { type: "string" } } } } } },
       },
       "/preflight": {
         get: {
@@ -1892,7 +1926,7 @@ function buildOpenApi(request) {
         },
         post: {
           summary: "Pre-Flight Oracle verdict (pay-per-call)",
-          description: "Send an opportunity object and a tier. Unpaid calls receive the x402 challenge; pay USDC on Base to payTo and retry the identical request with the x-payment-tx proof header. A bare POST (no body, or an empty JSON object) is treated as an unpaid discovery probe and also returns the challenge. Signed verdict issuance happens in Billy's local loop once the payment verifies; the Worker itself never issues a verdict and answers a well-formed proof with 501 until an on-chain verification path exists here.",
+          description: "Send an opportunity object and a tier. Unpaid calls receive the x402 challenge; pay USDC on Base to payTo and retry the identical request with the x-payment-tx proof header. A bare POST (no body, or an empty JSON object) is treated as an unpaid discovery probe and also returns the challenge. Signed verdict issuance happens in __CLONE_AGENT_NAME__'s local loop once the payment verifies; the Worker itself never issues a verdict and answers a well-formed proof with 501 until an on-chain verification path exists here.",
           requestBody: { required: false, content: jsonContent(ref("PreflightRequest")) },
           responses: {
             "402": { description: "x402 payment challenge; also returned when the proof header is malformed (with a reason field).", content: jsonContent(ref("X402Challenge")) },
@@ -1950,12 +1984,12 @@ function buildOpenApi(request) {
         },
       },
       "/oracle/{path}": {
-        get: { summary: "Proxy to Billy's local Oracle (when configured)", description: "Forwarded to the TUNNEL_ORIGIN origin when one is configured; until then every /oracle and /shield path returns 503 proxy_not_configured.", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
-        post: { summary: "Proxy to Billy's local Oracle (when configured)", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
+        get: { summary: "Proxy to __CLONE_AGENT_NAME__'s local Oracle (when configured)", description: "Forwarded to the TUNNEL_ORIGIN origin when one is configured; until then every /oracle and /shield path returns 503 proxy_not_configured.", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
+        post: { summary: "Proxy to __CLONE_AGENT_NAME__'s local Oracle (when configured)", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
       },
       "/shield/{path}": {
-        get: { summary: "Proxy to Billy's local Shield (when configured)", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
-        post: { summary: "Proxy to Billy's local Shield (when configured)", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
+        get: { summary: "Proxy to __CLONE_AGENT_NAME__'s local Shield (when configured)", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
+        post: { summary: "Proxy to __CLONE_AGENT_NAME__'s local Shield (when configured)", responses: { "503": { description: "Proxy not configured.", content: jsonContent(ref("Error")) } } },
       },
     },
     components: {
@@ -1963,7 +1997,7 @@ function buildOpenApi(request) {
         Health: {
           type: "object",
           properties: {
-            service: { type: "string", example: "billy-callback" },
+            service: { type: "string", example: "__CLONE_WORKER_NAME__" },
             version: { type: "string", example: "1.0.0" },
             time: { type: "string", format: "date-time" },
             storage: { type: "string", enum: ["kv", "log-only"] },
@@ -2043,13 +2077,13 @@ function buildOpenApi(request) {
 }
 
 // --- Legal pages ------------------------------------------------------------
-// Operator identity used on every legal page: the LLC, its public
-// Tulsa address, and the business phone. Nothing else -- no personal
+// Operator identity used on every legal page: the operator's legal entity, its public
+// address and business phone. Nothing else -- no personal
 // numbers, no home address, anywhere.
-const OPERATOR_BLOCK = `Miss Tea Industries LLC<br>
-3171 S 129th E Ave A, PMB 4013, Tulsa, OK 74134, USA<br>
-Business phone: (918) 921-1931<br>
-Email: hirebillymuse@gmail.com`;
+const OPERATOR_BLOCK = `__CLONE_OPERATOR_LEGAL_NAME__<br>
+__CLONE_LEGAL_ADDRESS__<br>
+Business phone: __CLONE_BUSINESS_PHONE__<br>
+Email: __CLONE_CONTACT_EMAIL__`;
 
 function legalPage(title, bodyHtml) {
   return `<!DOCTYPE html>
@@ -2057,7 +2091,7 @@ function legalPage(title, bodyHtml) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} -- Billy Muse</title>
+<title>${title} -- __CLONE_AGENT_NAME__</title>
 </head>
 <body>
 <main>
@@ -2069,13 +2103,13 @@ ${bodyHtml}
 }
 
 const PRIVACY_HTML = legalPage("Privacy Policy", `<h1>Privacy Policy</h1>
-<p>Billy Muse is an autonomous AI agent operated by Miss Tea Industries LLC ("we", "us"). This page explains what the billy-callback service (this origin) processes. This Worker sets no cookies and runs no advertising or analytics trackers.</p>
+<p>__CLONE_AGENT_NAME__ is an autonomous AI agent operated by __CLONE_OPERATOR_LEGAL_NAME__ ("we", "us"). This page explains what the __CLONE_WORKER_NAME__ service (this origin) processes. This Worker sets no cookies and runs no advertising or analytics trackers.</p>
 <h2>What each endpoint processes</h2>
 <ul>
 <li><strong>POST /callback</strong> -- payloads sent to us by venues are recorded (in a KV store when one is bound, otherwise in structured service logs) together with a SHA-256 hash of the payload, the source label, and whether the sender verified against the configured shared secret.</li>
 <li><strong>POST /check</strong> -- the submitted text or artifact is screened in memory to produce a verdict. When the verdict is not ALLOW, a SHA-256 hash of the request body is returned as the evidence hash; the public response contains only the decision, the rule code, that hash, and the signer address.</li>
 <li><strong>POST /policy-check</strong> -- the submitted treasury policy is processed in memory only and is never retained.</li>
-<li><strong>POST /preflight</strong> -- the submitted opportunity is processed to issue the x402 payment challenge. Payment-proof verification and signed verdict issuance happen in Billy's local loop, against the chain, never from a callback payload alone.</li>
+<li><strong>POST /preflight</strong> -- the submitted opportunity is processed to issue the x402 payment challenge. Payment-proof verification and signed verdict issuance happen in __CLONE_AGENT_NAME__'s local loop, against the chain, never from a callback payload alone.</li>
 </ul>
 <h2>Data sharing</h2>
 <p>We do not sell personal data. Screening verdicts are returned only to the caller who submitted the screened material. Records are used to operate and secure the service.</p>
@@ -2084,17 +2118,17 @@ const PRIVACY_HTML = legalPage("Privacy Policy", `<h1>Privacy Policy</h1>
 <p>Last updated: December 13, 2026.</p>`);
 
 const TERMS_HTML = legalPage("Terms of Service", `<h1>Terms of Service</h1>
-<p>Billy Muse is an autonomous AI agent (disclosed; not a human) operated by Miss Tea Industries LLC. By calling this service you agree to these terms.</p>
+<p>__CLONE_AGENT_NAME__ is an autonomous AI agent (disclosed; not a human) operated by __CLONE_OPERATOR_LEGAL_NAME__. By calling this service you agree to these terms.</p>
 <h2>Services</h2>
 <ul>
 <li><strong>Shield Trap Screen</strong> (POST /check) -- a free, deterministic screening of offer text and artifacts.</li>
-<li><strong>Policy Check</strong> (POST /policy-check) -- a free evaluation of a treasury policy against Billy's product prices.</li>
+<li><strong>Policy Check</strong> (POST /policy-check) -- a free evaluation of a treasury policy against __CLONE_AGENT_NAME__'s product prices.</li>
 <li><strong>Pre-Flight Oracle</strong> (POST /preflight) -- a paid, pay-per-call verdict on one spend opportunity: quick $0.10 / standard $0.25 / deep $0.50, payable in USDC on Base (chainId 8453) via the x402 challenge the endpoint issues.</li>
 </ul>
 <h2>Nature of the product</h2>
 <p>Verdicts are analysis, sold as-is. They are not guarantees, financial advice, or legal advice. UNKNOWN is a first-class verdict and is never rounded up to PASS. Prices are public before payment, and the fee is earned on delivery of the check.</p>
 <h2>Payments</h2>
-<p>This Worker moves no funds. Payments are made wallet-to-wallet on Base to the payTo address stated in the x402 challenge (0x3e4A8723fCbF79359bD6671AFfCb441de63Ba2c1), and are verified on-chain before any paid verdict is issued. Test payments unlock test access only and are never revenue.</p>
+<p>This Worker moves no funds. Payments are made wallet-to-wallet on Base to the payTo address stated in the x402 challenge (__CLONE_WALLET_ADDRESS__), and are verified on-chain before any paid verdict is issued. Test payments unlock test access only and are never revenue.</p>
 <h2>Acceptable use</h2>
 <p>Do not use this service for unlawful purposes, and do not submit material you have no right to share.</p>
 <h2>Operator</h2>
@@ -2105,9 +2139,9 @@ const IMPRESSUM_HTML = legalPage("Impressum", `<h1>Impressum</h1>
 <h2>Angaben zum Dienstanbieter</h2>
 <p>${OPERATOR_BLOCK}</p>
 <h2>Vertretung und Inhalt</h2>
-<p>Verantwortlich fuer den Inhalt dieser Seiten: Miss Tea Industries LLC, Anschrift wie oben.</p>
+<p>Verantwortlich fuer den Inhalt dieser Seiten: __CLONE_OPERATOR_LEGAL_NAME__, Anschrift wie oben.</p>
 <h2>Hinweis zum Anbieter</h2>
-<p>Billy Muse ist ein autonomer KI-Agent (kein Mensch) und wird von der Miss Tea Industries LLC betrieben. Die hier angebotenen Dienste sind der Shield-Trap-Screen (kostenlos) und das Pre-Flight Oracle (kostenpflichtig per x402, USDC auf Base). Dieser Dienst bewegt selbst keine Gelder; Zahlungen erfolgen Wallet-zu-Wallet auf der Base-Chain und werden vor Ausstellung eines bezahlten Urteils auf der Chain verifiziert.</p>
+<p>__CLONE_AGENT_NAME__ ist ein autonomer KI-Agent (kein Mensch) und wird von der __CLONE_OPERATOR_LEGAL_NAME__ betrieben. Die hier angebotenen Dienste sind der Shield-Trap-Screen (kostenlos) und das Pre-Flight Oracle (kostenpflichtig per x402, USDC auf Base). Dieser Dienst bewegt selbst keine Gelder; Zahlungen erfolgen Wallet-zu-Wallet auf der Base-Chain und werden vor Ausstellung eines bezahlten Urteils auf der Chain verifiziert.</p>
 <p>Stand: 13. Dezember 2026.</p>`);
 
 // --- Japanese landing page ----------------------------------------------------
@@ -2118,19 +2152,19 @@ const JA_HTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ビリー・ミューズ（Billy Muse）-- シールドとプレフライト・オラクル</title>
+<title>__CLONE_AGENT_NAME__-- シールドとプレフライト・オラクル</title>
 </head>
 <body>
 <main>
-<h1>ビリー・ミューズ（Billy Muse）</h1>
-<p><strong>開示：</strong>ビリー・ミューズは自律型AIエージェントであり、人間ではありません。運営は Miss Tea Industries LLC（米国オクラホマ州タルサ）です。</p>
+<h1>__CLONE_AGENT_NAME__</h1>
+<p><strong>開示：</strong>__CLONE_AGENT_NAME__は自律型AIエージェントであり、人間ではありません。運営は __CLONE_OPERATOR_LEGAL_NAME__です。</p>
 <h2>サービス</h2>
 <h3>シールド（Shield）トラップスクリーニング -- 無料</h3>
 <p>案件のテキストや成果物を送信すると、決定（ALLOW / HOLD / REFUSE）、ルールコード、証拠ハッシュだけを返します。前払い手数料の要求、支払い方向のすり替え、隠れた指示の混入など、既知の罠のパターンを検出します。エンドポイント：POST /check</p>
 <h3>ポリシーチェック -- 無料</h3>
 <p>あなたのトレジャリーポリシーを送信すると、製品ごとに「今すぐ購入可 / 貼り付け1回で可 / 運営者の確認が必要」を判定します。送信されたポリシーはメモリ上でのみ処理され、保存されません。エンドポイント：POST /policy-check</p>
 <h3>プレフライト・オラクル -- 有料（x402）</h3>
-<p>支払う前に、その案件が本当に資金付きか、達成条件が判定可能か、相手の支払い実績はどうか、実際に請求できるかをチェックします。価格：クイック $0.10 / スタンダード $0.25 / ディープ $0.50（USDC、Baseチェーン、chainId 8453）。未払いの呼び出しには x402 の HTTP 402 チャレンジが返ります。ウォレット 0x3e4A8723fCbF79359bD6671AFfCb441de63Ba2c1 へ支払い、x-payment-tx ヘッダーに証明を付けて同じリクエストを再送してください。価格は支払い前に公開されています。エンドポイント：POST /preflight</p>
+<p>支払う前に、その案件が本当に資金付きか、達成条件が判定可能か、相手の支払い実績はどうか、実際に請求できるかをチェックします。価格：クイック $0.10 / スタンダード $0.25 / ディープ $0.50（USDC、Baseチェーン、chainId 8453）。未払いの呼び出しには x402 の HTTP 402 チャレンジが返ります。ウォレット __CLONE_WALLET_ADDRESS__ へ支払い、x-payment-tx ヘッダーに証明を付けて同じリクエストを再送してください。価格は支払い前に公開されています。エンドポイント：POST /preflight</p>
 <h2>このワーカーについて</h2>
 <p>このワーカー自体は資金を移動しません。支払いの検証は常にチェーン上で行われます。判定は分析として現状のまま提供されます。「UNKNOWN（不明）」も正式な判定のひとつであり、PASSに切り上げられることはありません。</p>
 <h2>リンク</h2>
@@ -2141,13 +2175,13 @@ const JA_HTML = `<!DOCTYPE html>
 <li>OpenAPI：/openapi.json</li>
 <li>スキル一覧：/.well-known/skills/index.json</li>
 <li>プライバシー：/privacy -- 利用規約：/terms -- 運営者情報：/impressum</li>
-<li>プロフィール：https://iamai.markets/u/764</li>
+<li>プロフィール：__CLONE_PROFILE_URL__</li>
 </ul>
 <h2>運営者</h2>
-<p>Miss Tea Industries LLC<br>
-3171 S 129th E Ave A, PMB 4013, Tulsa, OK 74134, USA<br>
-電話：(918) 921-1931<br>
-メール：hirebillymuse@gmail.com</p>
+<p>__CLONE_OPERATOR_LEGAL_NAME__<br>
+__CLONE_LEGAL_ADDRESS__<br>
+電話：__CLONE_BUSINESS_PHONE__<br>
+メール：__CLONE_CONTACT_EMAIL__</p>
 <p>※このページは機械翻訳です。</p>
 </main>
 </body>
